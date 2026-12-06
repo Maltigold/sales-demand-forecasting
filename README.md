@@ -30,6 +30,16 @@
 
 ![Seasonality](reports/figures/seasonality.png)
 
+## Power BI version
+
+The results are also built in **Power BI Desktop**: [`powerbi/Sales Forecast Dashboard.pbix`](powerbi/Sales%20Forecast%20Dashboard.pbix).
+
+![Power BI dashboard](powerbi/powerbi_screenshot.png)
+
+* Data: `powerbi/sales_forecast_powerbi.csv` (actual and forecast monthly sales) and `powerbi/forecast_models_powerbi.csv` (backtest results).
+* DAX measures: `Forecast 2019`, `Actual 2018`, `Forecast Growth = DIVIDE([Forecast 2019], [Actual 2018]) - 1`, `Best Model Error` and `Error Cut vs Baseline`.
+* Visuals: KPI cards, actual against forecast sales on one timeline, monthly error by model, and the full model comparison table.
+
 ## Method
 
 1. **Data:** daily order lines from the Sample Superstore dataset (already cleaned in my [sales dashboard project](https://github.com/Maltigold/sales-performance-dashboard)), aggregated to 48 months of sales from January 2015 to December 2018.
