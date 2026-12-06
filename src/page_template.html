@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Demand Forecasting | Temitope Abisola</title>
+<meta name="description" content="Monthly sales forecasting with a rolling-origin backtest of five models.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --bg:#070B16; --panel:#0E1528; --stroke:rgba(255,255,255,.09); --text:#EEF2FF; --muted:#9AA6C3; --blue:#4F6FFF; --cyan:#22D3EE; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 32px) 40px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.02em; }
+  h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .sub, .card p { color: var(--muted); }
+  .card p { margin: 0 0 6px; font-size: 13.5px; }
+  a { color: var(--cyan); text-decoration: none; font-weight: 500; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi, .card { background: var(--panel); border: 1px solid var(--stroke); border-radius: 16px; padding: 16px 18px; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .kpi strong { display: block; font-size: 1.6rem; letter-spacing: -.02em; white-space: nowrap; }
+  .card { margin-bottom: 16px; }
+  .tabs { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .tabs button { font: inherit; font-size: 14px; color: var(--muted); background: #16203B; border: 1px solid var(--stroke); border-radius: 999px; padding: 7px 14px; cursor: pointer; min-height: 38px; }
+  .tabs button[aria-pressed="true"] { background: linear-gradient(120deg, #4F6FFF, #22D3EE); color: #fff; border-color: transparent; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  #chart { height: 440px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--stroke); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  tr.best td { color: #fff; font-weight: 600; background: rgba(79,111,255,.12); }
+  .scroll { overflow-x: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  ul { margin: 6px 0 0; padding-left: 18px; color: #D5DCF5; }
+  li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 13px; }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } .two { grid-template-columns: 1fr; } #chart { height: 340px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Sales Demand Forecasting</h1>
+      <div class="sub">Which forecasting method actually works? Five models tested a full year ahead, twice.</div>
+    </div>
+    <a href="https://github.com/Maltigold/sales-demand-forecasting">View the code on GitHub</a>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><span>Best model</span><strong id="k-best"></strong></div>
+    <div class="kpi"><span>Monthly error (MAPE)</span><strong id="k-mape"></strong></div>
+    <div class="kpi"><span>Error cut vs baseline</span><strong id="k-gain"></strong></div>
+    <div class="kpi"><span>2019 sales forecast</span><strong id="k-total"></strong></div>
+  </div>
+
+  <div class="card">
+    <h2>Actual sales, backtests and the 2019 forecast</h2>
+    <div class="tabs" role="group" aria-label="Chart view">
+      <button type="button" data-view="forecast" aria-pressed="true">2019 forecast</button>
+      <button type="button" data-view="backtest" aria-pressed="false">Backtest: all models</button>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>Model comparison</h2>
+      <p>Average of two one-year-ahead backtests (2017 and 2018). Lower is better.</p>
+      <div class="scroll"><table id="t-models"></table></div>
+    </div>
+    <div class="card">
+      <h2>What this means</h2>
+      <ul>
+        <li>Holt-Winters exponential smoothing beat the simple "same month last year" baseline by about a sixth, and beat SARIMA and gradient boosting.</li>
+        <li>Monthly sales are noisy (about 21% error per month), but quarterly totals were forecast within about 13%, accurate enough for stock and staffing plans.</li>
+        <li>Every model under-forecast during the 2017–2018 growth spurt, so the 2019 forecast is more likely to be too low than too high.</li>
+        <li>Plan for September, November and December: together they bring in 43% of the year's sales.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2019 monthly forecast</h2>
+    <p>With an 80% prediction interval: actual sales should land inside the range 8 months in 10.</p>
+    <div class="scroll"><table id="t-fc"></table></div>
+  </div>
+
+  <footer>Data: Sample Superstore (cleaned in my <a href="https://github.com/Maltigold/sales-performance-dashboard">sales dashboard project</a>). Python, statsmodels, scikit-learn, Plotly. Built by <a href="https://maltigold.github.io/Portfolio/">Temitope Abisola</a>.</footer>
+</div>
+
+<script>
+{
+  const D = /*__DATA__*/null;
+  const money = v => '$' + Math.round(v).toLocaleString();
+  const k = v => '$' + (v / 1000).toFixed(0) + 'k';
+  const best = D.summary[0], base = D.summary.find(r => r.model === 'Seasonal naive');
+  const hist = Object.entries(D.history);
+  const hx = hist.map(h => h[0] + '-01'), hy = hist.map(h => h[1]);
+  const fc = D.forecast, fx = fc.map(f => f.month + '-01');
+  const total = fc.reduce((a, f) => a + f.forecast, 0);
+  const last = hist.filter(h => h[0].startsWith('2018')).reduce((a, h) => a + h[1], 0);
+
+  document.getElementById('k-best').textContent = D.best_model;
+  document.getElementById('k-mape').textContent = best.MAPE.toFixed(1) + '%';
+  document.getElementById('k-gain').textContent = '−' + ((1 - best.MAPE / base.MAPE) * 100).toFixed(0) + '%';
+  document.getElementById('k-total').textContent = '$' + (total / 1e3).toFixed(0) + 'k (' + ((total / last - 1) * 100 >= 0 ? '+' : '') + ((total / last - 1) * 100).toFixed(0) + '%)';
+
+  document.getElementById('t-models').innerHTML = '<tr><th>Model</th><th>MAPE</th><th>MAE</th><th>RMSE</th><th>Annual bias</th></tr>' +
+    D.summary.map((r, i) => `<tr class="${i === 0 ? 'best' : ''}"><td>${r.model}</td><td>${r.MAPE.toFixed(1)}%</td><td>${k(r.MAE)}</td><td>${k(r.RMSE)}</td><td>${r['Annual error %'] > 0 ? '+' : ''}${r['Annual error %'].toFixed(1)}%</td></tr>`).join('');
+  document.getElementById('t-fc').innerHTML = '<tr><th>Month</th><th>Forecast</th><th>Low (10%)</th><th>High (90%)</th></tr>' +
+    fc.map(f => `<tr><td>${new Date(f.month + '-01').toLocaleString('en-GB', { month: 'long', year: 'numeric' })}</td><td>${money(f.forecast)}</td><td>${money(f.low_80)}</td><td>${money(f.high_80)}</td></tr>`).join('') +
+    `<tr class="best"><td>2019 total</td><td>${money(total)}</td><td></td><td></td></tr>`;
+
+  const layout = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, sans-serif', color: '#C9D1EA', size: 12 },
+    margin: { l: 56, r: 12, t: 10, b: 40 }, legend: { orientation: 'h', y: 1.1, x: 0 }, hovermode: 'x unified',
+    xaxis: { type: 'date', gridcolor: 'rgba(255,255,255,.06)' }, yaxis: { type: 'linear', gridcolor: 'rgba(255,255,255,.06)', tickprefix: '$', tickformat: '~s', rangemode: 'tozero' },
+    hoverlabel: { bgcolor: '#16203B', font: { color: '#EEF2FF' } } };
+  const actual = { x: hx, y: hy, name: 'Actual sales', type: 'scatter', mode: 'lines', line: { color: '#EEF2FF', width: 2.2 }, hovertemplate: '$%{y:,.0f}' };
+  const colors = { 'Holt-Winters': '#4F6FFF', 'SARIMA': '#22D3EE', 'Gradient boosting': '#E879F9', 'Seasonal naive': '#94A3B8', 'Seasonal naive + growth': '#F5B14C' };
+
+  function draw(view) {
+    let traces;
+    if (view === 'forecast') {
+      traces = [actual,
+        { x: [...fx, ...fx.slice().reverse()], y: [...fc.map(f => f.high_80), ...fc.map(f => f.low_80).reverse()], fill: 'toself', fillcolor: 'rgba(79,111,255,.18)', line: { width: 0 }, name: '80% interval', hoverinfo: 'skip', type: 'scatter' },
+        { x: fx, y: fc.map(f => f.forecast), name: '2019 forecast', type: 'scatter', mode: 'lines+markers', line: { color: '#4F6FFF', width: 3 }, marker: { size: 5 }, hovertemplate: '$%{y:,.0f}' }];
+    } else {
+      traces = [actual];
+      for (const r of D.summary) for (const yr of ['2017', '2018']) {
+        const ys = D.backtest[r.model + '|' + yr];
+        traces.push({ x: ys.map((_, i) => `${yr}-${String(i + 1).padStart(2, '0')}-01`), y: ys, type: 'scatter', mode: 'lines', name: r.model, legendgroup: r.model, showlegend: yr === '2017',
+          line: { color: colors[r.model], width: r.model === D.best_model ? 3 : 1.5, dash: r.model === D.best_model ? 'solid' : 'dash' }, hovertemplate: '$%{y:,.0f}' });
+      }
+    }
+    Plotly.react('chart', traces, layout, { displayModeBar: false, responsive: true });
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    draw(b.dataset.view);
+  }));
+  draw('forecast');
+}
+</script>
+</body>
+</html>

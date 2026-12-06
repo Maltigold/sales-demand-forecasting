@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Demand Forecasting | Temitope Abisola</title>
+<meta name="description" content="Monthly sales forecasting with a rolling-origin backtest of five models.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --bg:#070B16; --panel:#0E1528; --stroke:rgba(255,255,255,.09); --text:#EEF2FF; --muted:#9AA6C3; --blue:#4F6FFF; --cyan:#22D3EE; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 32px) 40px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.02em; }
+  h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .sub, .card p { color: var(--muted); }
+  .card p { margin: 0 0 6px; font-size: 13.5px; }
+  a { color: var(--cyan); text-decoration: none; font-weight: 500; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi, .card { background: var(--panel); border: 1px solid var(--stroke); border-radius: 16px; padding: 16px 18px; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .kpi strong { display: block; font-size: 1.6rem; letter-spacing: -.02em; white-space: nowrap; }
+  .card { margin-bottom: 16px; }
+  .tabs { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .tabs button { font: inherit; font-size: 14px; color: var(--muted); background: #16203B; border: 1px solid var(--stroke); border-radius: 999px; padding: 7px 14px; cursor: pointer; min-height: 38px; }
+  .tabs button[aria-pressed="true"] { background: linear-gradient(120deg, #4F6FFF, #22D3EE); color: #fff; border-color: transparent; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  #chart { height: 440px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--stroke); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  tr.best td { color: #fff; font-weight: 600; background: rgba(79,111,255,.12); }
+  .scroll { overflow-x: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  ul { margin: 6px 0 0; padding-left: 18px; color: #D5DCF5; }
+  li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 13px; }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } .two { grid-template-columns: 1fr; } #chart { height: 340px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Sales Demand Forecasting</h1>
+      <div class="sub">Which forecasting method actually works? Five models tested a full year ahead, twice.</div>
+    </div>
+    <a href="https://github.com/Maltigold/sales-demand-forecasting">View the code on GitHub</a>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><span>Best model</span><strong id="k-best"></strong></div>
+    <div class="kpi"><span>Monthly error (MAPE)</span><strong id="k-mape"></strong></div>
+    <div class="kpi"><span>Error cut vs baseline</span><strong id="k-gain"></strong></div>
+    <div class="kpi"><span>2019 sales forecast</span><strong id="k-total"></strong></div>
+  </div>
+
+  <div class="card">
+    <h2>Actual sales, backtests and the 2019 forecast</h2>
+    <div class="tabs" role="group" aria-label="Chart view">
+      <button type="button" data-view="forecast" aria-pressed="true">2019 forecast</button>
+      <button type="button" data-view="backtest" aria-pressed="false">Backtest: all models</button>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>Model comparison</h2>
+      <p>Average of two one-year-ahead backtests (2017 and 2018). Lower is better.</p>
+      <div class="scroll"><table id="t-models"></table></div>
+    </div>
+    <div class="card">
+      <h2>What this means</h2>
+      <ul>
+        <li>Holt-Winters exponential smoothing beat the simple "same month last year" baseline by about a sixth, and beat SARIMA and gradient boosting.</li>
+        <li>Monthly sales are noisy (about 21% error per month), but quarterly totals were forecast within about 13%, accurate enough for stock and staffing plans.</li>
+        <li>Every model under-forecast during the 2017–2018 growth spurt, so the 2019 forecast is more likely to be too low than too high.</li>
+        <li>Plan for September, November and December: together they bring in 43% of the year's sales.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2019 monthly forecast</h2>
+    <p>With an 80% prediction interval: actual sales should land inside the range 8 months in 10.</p>
+    <div class="scroll"><table id="t-fc"></table></div>
+  </div>
+
+  <footer>Data: Sample Superstore (cleaned in my <a href="https://github.com/Maltigold/sales-performance-dashboard">sales dashboard project</a>). Python, statsmodels, scikit-learn, Plotly. Built by <a href="https://maltigold.github.io/Portfolio/">Temitope Abisola</a>.</footer>
+</div>
+
+<script>
+{
+  const D = {"best_model":"Holt-Winters","history":{"2015-01":14236.9,"2015-02":4519.89,"2015-03":55691.01,"2015-04":28295.35,"2015-05":23648.29,"2015-06":34595.13,"2015-07":33946.39,"2015-08":27909.47,"2015-09":81777.35,"2015-10":31453.39,"2015-11":78628.72,"2015-12":69545.62,"2016-01":18174.08,"2016-02":11951.41,"2016-03":38726.25,"2016-04":34195.21,"2016-05":30131.69,"2016-06":24797.29,"2016-07":28765.33,"2016-08":36898.33,"2016-09":64595.92,"2016-10":31404.92,"2016-11":75972.56,"2016-12":74919.52,"2017-01":18542.49,"2017-02":22978.82,"2017-03":51715.88,"2017-04":38750.04,"2017-05":56987.73,"2017-06":40344.53,"2017-07":39261.96,"2017-08":31115.37,"2017-09":73410.02,"2017-10":59687.75,"2017-11":79411.97,"2017-12":96999.04,"2018-01":43971.37,"2018-02":20301.13,"2018-03":58872.35,"2018-04":36521.54,"2018-05":44261.11,"2018-06":52981.73,"2018-07":45264.42,"2018-08":63120.89,"2018-09":87866.65,"2018-10":77776.92,"2018-11":118447.82,"2018-12":83829.32},"backtest":{"Seasonal naive|2017":[18174.08,11951.41,38726.25,34195.21,30131.69,24797.29,28765.32,36898.33,64595.92,31404.92,75972.56,74919.52],"Seasonal naive + growth|2017":[17659.34,11612.92,37629.44,33226.72,29278.29,24094.98,27950.63,35853.29,62766.41,30515.46,73820.85,72797.63],"Holt-Winters|2017":[19177.75,8459.76,51970.76,34035.46,28687.09,31026.41,32722.91,33296.37,74857.3,32179.82,78762.04,73280.03],"SARIMA|2017":[19225.11,12694.15,41095.54,36294.67,31980.21,26318.82,30530.26,39162.3,68559.32,33331.83,80634.0,79516.35],"Gradient boosting|2017":[32714.29,21513.17,30380.3,29036.63,20257.33,35587.38,34504.05,30686.29,51673.95,31687.33,76565.04,75503.79],"Seasonal naive|2018":[18542.49,22978.82,51715.88,38750.04,56987.73,40344.53,39261.96,31115.37,73410.02,59687.74,79411.97,96999.04],"Seasonal naive + growth|2018":[24007.25,29751.02,66957.33,50170.27,73782.88,52234.68,50833.06,40285.55,95045.08,77278.63,102815.88,125586.14],"Holt-Winters|2018":[23421.0,14825.47,65973.56,45581.3,46519.05,43837.49,45087.67,42222.59,96383.65,51153.82,101939.16,103553.5],"SARIMA|2018":[25243.47,33635.17,73887.55,53334.41,84653.22,59339.92,56024.43,40873.69,102050.63,89214.51,108517.26,136576.35],"Gradient boosting|2018":[25304.33,31652.39,53384.48,40485.12,61579.3,43604.05,42434.02,50388.53,82852.92,74155.12,88098.96,107609.91]},"summary":[{"model":"Holt-Winters","MAPE":20.7,"MAE":11076.0,"RMSE":14496.51,"Annual error %":-12.68},{"model":"Seasonal naive","MAPE":24.94,"MAE":13993.9,"RMSE":17123.3,"Annual error %":-19.84},{"model":"Gradient boosting","MAPE":25.3,"MAE":12997.21,"RMSE":16351.7,"Annual error %":-13.58},{"model":"Seasonal naive + growth","MAPE":27.31,"MAE":14015.06,"RMSE":17423.82,"Annual error %":-8.69},{"model":"SARIMA","MAPE":29.86,"MAE":15071.37,"RMSE":18456.35,"Annual error %":-0.14}],"forecast":[{"month":"2019-01","forecast":34283.09,"low_80":24274.42,"high_80":49754.16},{"month":"2019-02","forecast":20098.47,"low_80":13952.34,"high_80":28828.47},{"month":"2019-03","forecast":80523.19,"low_80":54951.17,"high_80":112865.65},{"month":"2019-04","forecast":54262.82,"low_80":37418.87,"high_80":79283.55},{"month":"2019-05","forecast":57919.82,"low_80":40235.55,"high_80":82960.29},{"month":"2019-06","forecast":58049.43,"low_80":40504.81,"high_80":83122.68},{"month":"2019-07","forecast":57097.49,"low_80":39871.9,"high_80":82941.14},{"month":"2019-08","forecast":59163.31,"low_80":41642.34,"high_80":85437.42},{"month":"2019-09","forecast":119535.67,"low_80":84155.26,"high_80":174205.73},{"month":"2019-10","forecast":72204.43,"low_80":50795.0,"high_80":103985.56},{"month":"2019-11","forecast":134727.75,"low_80":94637.53,"high_80":196452.76},{"month":"2019-12","forecast":125209.74,"low_80":86562.85,"high_80":177637.88}]};
+  const money = v => '$' + Math.round(v).toLocaleString();
+  const k = v => '$' + (v / 1000).toFixed(0) + 'k';
+  const best = D.summary[0], base = D.summary.find(r => r.model === 'Seasonal naive');
+  const hist = Object.entries(D.history);
+  const hx = hist.map(h => h[0] + '-01'), hy = hist.map(h => h[1]);
+  const fc = D.forecast, fx = fc.map(f => f.month + '-01');
+  const total = fc.reduce((a, f) => a + f.forecast, 0);
+  const last = hist.filter(h => h[0].startsWith('2018')).reduce((a, h) => a + h[1], 0);
+
+  document.getElementById('k-best').textContent = D.best_model;
+  document.getElementById('k-mape').textContent = best.MAPE.toFixed(1) + '%';
+  document.getElementById('k-gain').textContent = '−' + ((1 - best.MAPE / base.MAPE) * 100).toFixed(0) + '%';
+  document.getElementById('k-total').textContent = '$' + (total / 1e3).toFixed(0) + 'k (' + ((total / last - 1) * 100 >= 0 ? '+' : '') + ((total / last - 1) * 100).toFixed(0) + '%)';
+
+  document.getElementById('t-models').innerHTML = '<tr><th>Model</th><th>MAPE</th><th>MAE</th><th>RMSE</th><th>Annual bias</th></tr>' +
+    D.summary.map((r, i) => `<tr class="${i === 0 ? 'best' : ''}"><td>${r.model}</td><td>${r.MAPE.toFixed(1)}%</td><td>${k(r.MAE)}</td><td>${k(r.RMSE)}</td><td>${r['Annual error %'] > 0 ? '+' : ''}${r['Annual error %'].toFixed(1)}%</td></tr>`).join('');
+  document.getElementById('t-fc').innerHTML = '<tr><th>Month</th><th>Forecast</th><th>Low (10%)</th><th>High (90%)</th></tr>' +
+    fc.map(f => `<tr><td>${new Date(f.month + '-01').toLocaleString('en-GB', { month: 'long', year: 'numeric' })}</td><td>${money(f.forecast)}</td><td>${money(f.low_80)}</td><td>${money(f.high_80)}</td></tr>`).join('') +
+    `<tr class="best"><td>2019 total</td><td>${money(total)}</td><td></td><td></td></tr>`;
+
+  const layout = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, sans-serif', color: '#C9D1EA', size: 12 },
+    margin: { l: 56, r: 12, t: 10, b: 40 }, legend: { orientation: 'h', y: 1.1, x: 0 }, hovermode: 'x unified',
+    xaxis: { type: 'date', gridcolor: 'rgba(255,255,255,.06)' }, yaxis: { type: 'linear', gridcolor: 'rgba(255,255,255,.06)', tickprefix: '$', tickformat: '~s', rangemode: 'tozero' },
+    hoverlabel: { bgcolor: '#16203B', font: { color: '#EEF2FF' } } };
+  const actual = { x: hx, y: hy, name: 'Actual sales', type: 'scatter', mode: 'lines', line: { color: '#EEF2FF', width: 2.2 }, hovertemplate: '$%{y:,.0f}' };
+  const colors = { 'Holt-Winters': '#4F6FFF', 'SARIMA': '#22D3EE', 'Gradient boosting': '#E879F9', 'Seasonal naive': '#94A3B8', 'Seasonal naive + growth': '#F5B14C' };
+
+  function draw(view) {
+    let traces;
+    if (view === 'forecast') {
+      traces = [actual,
+        { x: [...fx, ...fx.slice().reverse()], y: [...fc.map(f => f.high_80), ...fc.map(f => f.low_80).reverse()], fill: 'toself', fillcolor: 'rgba(79,111,255,.18)', line: { width: 0 }, name: '80% interval', hoverinfo: 'skip', type: 'scatter' },
+        { x: fx, y: fc.map(f => f.forecast), name: '2019 forecast', type: 'scatter', mode: 'lines+markers', line: { color: '#4F6FFF', width: 3 }, marker: { size: 5 }, hovertemplate: '$%{y:,.0f}' }];
+    } else {
+      traces = [actual];
+      for (const r of D.summary) for (const yr of ['2017', '2018']) {
+        const ys = D.backtest[r.model + '|' + yr];
+        traces.push({ x: ys.map((_, i) => `${yr}-${String(i + 1).padStart(2, '0')}-01`), y: ys, type: 'scatter', mode: 'lines', name: r.model, legendgroup: r.model, showlegend: yr === '2017',
+          line: { color: colors[r.model], width: r.model === D.best_model ? 3 : 1.5, dash: r.model === D.best_model ? 'solid' : 'dash' }, hovertemplate: '$%{y:,.0f}' });
+      }
+    }
+    Plotly.react('chart', traces, layout, { displayModeBar: false, responsive: true });
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    draw(b.dataset.view);
+  }));
+  draw('forecast');
+}
+</script>
+</body>
+</html>
